@@ -1,0 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fuel Assist - Petrol Bunk Management</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body { background: #f1f5f9; }
+
+        header {
+            background: #102a43;
+            color: white;
+            padding: 22px;
+            text-align: center;
+        }
+
+        .container { padding: 30px; }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        h2 { color: #102a43; }
+
+        .button {
+            border: none;
+            padding: 11px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: white;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .back-btn { background: #102a43; }
+        .add-btn { background: #087e4b; }
+        .refresh-btn { background: #2563eb; }
+        .edit-btn { background: #d97706; margin-right: 5px; }
+        .delete-btn { background: #dc2626; }
+        .logout-btn { background: #dc2626; }
+
+        .form-container, .table-container {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+
+        .form-container h3 {
+            margin-bottom: 18px;
+            color: #102a43;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .form-actions {
+            margin-top: 18px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .search-box { margin-bottom: 20px; }
+
+        .table-container { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 850px;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #102a43;
+            color: white;
+        }
+
+        .status {
+            margin: 20px 0;
+            color: #52616b;
+        }
+
+        @media(max-width: 600px) {
+            .container { padding: 15px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Fuel Assist</h1>
+    <p>Petrol Bunk Management</p>
+</header>
+
+<div class="container">
+
+    <div class="top-bar">
+        <h2>Manage Petrol Bunks</h2>
+
+        <div>
+            <a href="/admin-dashboard.html" class="button back-btn">
+                Dashboard
+            </a>
+
+            <button class="button refresh-btn" onclick="loadBunks()">
+                Refresh
+            </button>
+
+            <button class="button logout-btn" onclick="logout()">
+                Logout
+            </button>
+        </div>
+    </div>
+
+    <p>Logged in as: <span id="adminEmail"></span></p>
+    <br>
+
+    <div class="form-container">
+        <h3 id="formTitle">Add New Petrol Bunk</h3>
+
+        <form id="bunkForm">
+
+            <div class="form-grid">
+                <input type="text" id="bunkName" placeholder="Petrol Bunk Name" required>
+                <input type="text" id="address" placeholder="Address" required>
+                <input type="text" id="phone" placeholder="Phone Number" required>
+                <input type="number" id="latitude" placeholder="Latitude" step="any" required>
+                <input type="number" id="longitude" placeholder="Longitude" step="any" required>
+                <input type="text" id="openingHours" placeholder="Opening Hours" required>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="button add-btn" id="submitBtn">
+                    Add Petrol Bunk
+                </button>
+
+                <button type="button" class="button back-btn" onclick="resetForm()">
+                    Clear
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <input
+        type="text"
+        id="searchInput"
+        class="search-box"
+        placeholder="Search by bunk name or address..."
+        oninput="searchBunks()">
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Bunk Name</th>
+                    <th>Address</th>
+                    <th>Phone</th>
+                    <th>Latitude</th>
+                    <th>Longitude</th>
+                    <th>Opening Hours</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody id="bunkTable">
+                <tr><td colspan="8">Loading petrol bunks...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="status" id="status"></p>
+
+</div>
+
+<script>
+
+    // ADMIN SESSION CHECK
+    const adminId = sessionStorage.getItem("adminId");
+
+    if (!adminId) {
+        window.location.replace("/admin-login.html");
+    }
+
+    document.getElementById("adminEmail").textContent =
+        sessionStorage.getItem("adminEmail") || "Admin";
+
+    // LOGOUT
+    function logout() {
+        if (confirm("Are you sure you want to logout?")) {
+            sessionStorage.removeItem("adminId");
+            sessionStorage.removeItem("adminName");
+            sessionStorage.removeItem("adminEmail");
+            window.location.replace("/admin-login.html");
+        }
+    }
+
+    let allBunks = [];
+    let editingId = null;
+
+    async function loadBunks() {
+        try {
+            document.getElementById('status').textContent =
+                'Loading petrol bunks...';
+
+            const response = await fetch('/api/bunks');
+
+            if (!response.ok) {
+                throw new Error('Unable to load petrol bunks');
+            }
+
+            allBunks = await response.json();
+            displayBunks(allBunks);
+
+            document.getElementById('status').textContent =
+                'Petrol bunks loaded: ' + allBunks.length;
+
+        } catch (error) {
+            document.getElementById('status').textContent =
+                error.message;
+        }
+    }
+
+    function displayBunks(bunks) {
+        const table = document.getElementById('bunkTable');
+        table.innerHTML = '';
+
+        if (bunks.length === 0) {
+            table.innerHTML =
+                '<tr><td colspan="8">No petrol bunks found.</td></tr>';
+            return;
+        }
+
+        bunks.forEach(bunk => {
+            const row = document.createElement('tr');
+
+            const values = [
+                bunk.id, bunk.bunkName, bunk.address,
+                bunk.phone, bunk.latitude, bunk.longitude,
+                bunk.openingHours
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement('td');
+                cell.textContent = value ?? '';
+                row.appendChild(cell);
+            });
+
+            const actionCell = document.createElement('td');
+
+            const editButton = document.createElement('button');
+            editButton.textContent = 'Edit';
+            editButton.className = 'button edit-btn';
+            editButton.onclick = () => editBunk(bunk);
+
+            const deleteButton = document.createElement('button');
+            deleteButton.textContent = 'Delete';
+            deleteButton.className = 'button delete-btn';
+            deleteButton.onclick = () => deleteBunk(bunk.id);
+
+            actionCell.appendChild(editButton);
+            actionCell.appendChild(deleteButton);
+            row.appendChild(actionCell);
+            table.appendChild(row);
+        });
+    }
+
+    document.getElementById('bunkForm')
+        .addEventListener('submit', async function(event) {
+
+        event.preventDefault();
+
+        const bunk = {
+            bunkName: document.getElementById('bunkName').value.trim(),
+            address: document.getElementById('address').value.trim(),
+            phone: document.getElementById('phone').value.trim(),
+            latitude: Number(document.getElementById('latitude').value),
+            longitude: Number(document.getElementById('longitude').value),
+            openingHours: document.getElementById('openingHours').value.trim()
+        };
+
+        try {
+            let response;
+
+            if (editingId === null) {
+                response = await fetch('/api/bunks/add', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(bunk)
+                });
+            } else {
+                response = await fetch('/api/bunks/' + editingId, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(bunk)
+                });
+            }
+
+            if (!response.ok) {
+                throw new Error('Unable to save petrol bunk');
+            }
+
+            alert(editingId === null
+                ? 'Petrol bunk added successfully!'
+                : 'Petrol bunk updated successfully!');
+
+            resetForm();
+            loadBunks();
+
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+
+    function editBunk(bunk) {
+        editingId = bunk.id;
+
+        document.getElementById('bunkName').value = bunk.bunkName ?? '';
+        document.getElementById('address').value = bunk.address ?? '';
+        document.getElementById('phone').value = bunk.phone ?? '';
+        document.getElementById('latitude').value = bunk.latitude ?? '';
+        document.getElementById('longitude').value = bunk.longitude ?? '';
+        document.getElementById('openingHours').value = bunk.openingHours ?? '';
+
+        document.getElementById('formTitle').textContent = 'Update Petrol Bunk';
+        document.getElementById('submitBtn').textContent = 'Update Petrol Bunk';
+
+        window.scrollTo(0, 0);
+    }
+
+    async function deleteBunk(id) {
+        if (!confirm('Are you sure you want to delete this petrol bunk?')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/bunks/' + id, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) {
+                throw new Error('Unable to delete petrol bunk');
+            }
+
+            alert('Petrol bunk deleted successfully!');
+            loadBunks();
+
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    function searchBunks() {
+        const searchValue = document
+            .getElementById('searchInput')
+            .value.toLowerCase();
+
+        const filteredBunks = allBunks.filter(bunk =>
+            (bunk.bunkName || '').toLowerCase().includes(searchValue) ||
+            (bunk.address || '').toLowerCase().includes(searchValue)
+        );
+
+        displayBunks(filteredBunks);
+    }
+
+    function resetForm() {
+        document.getElementById('bunkForm').reset();
+        editingId = null;
+
+        document.getElementById('formTitle').textContent =
+            'Add New Petrol Bunk';
+
+        document.getElementById('submitBtn').textContent =
+            'Add Petrol Bunk';
+    }
+
+    loadBunks();
+
+</script>
+
+</body>
+</html>

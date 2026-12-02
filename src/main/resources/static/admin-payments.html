@@ -1,0 +1,389 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fuel Assist - Payment Management</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f3f6fa;
+            color: #263238;
+        }
+
+        header {
+            background: #172b4d;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        nav {
+            background: #243f66;
+            padding: 12px;
+            text-align: center;
+        }
+
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin: 0 10px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        .panel {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        h2 {
+            color: #172b4d;
+            margin-top: 0;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccd3dc;
+            border-radius: 5px;
+            margin-bottom: 12px;
+        }
+
+        button {
+            padding: 9px 13px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            color: white;
+            background: #1976d2;
+            margin: 3px;
+        }
+
+        .success {
+            background: #2e7d32;
+        }
+
+        .failed, .delete, .logout {
+            background: #d32f2f;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 900px;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #e8eef6;
+        }
+
+        #message {
+            font-weight: bold;
+            margin-top: 12px;
+        }
+
+        footer {
+            background: #172b4d;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        @media(max-width: 650px) {
+            nav a {
+                display: inline-block;
+                margin: 6px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Fuel Assist</h1>
+    <p>Payment Management</p>
+</header>
+
+<nav>
+    <a href="/admin-dashboard.html">Dashboard</a>
+    <a href="/admin-users.html">Users</a>
+    <a href="/admin-bunks.html">Petrol Bunks</a>
+    <a href="/admin-providers.html">Providers</a>
+    <a href="/admin-requests.html">Requests</a>
+    <a href="/admin-deliveries.html">Deliveries</a>
+    <a href="/admin-payments.html">Payments</a>
+    <button class="logout" onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+
+    <p>Logged in as: <strong id="adminEmail"></strong></p>
+
+    <section class="panel">
+        <h2>All Payment Records</h2>
+
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Search by payment ID, user ID, request ID or transaction ID..."
+            oninput="filterPayments()"
+        >
+
+        <button onclick="loadPayments()">Refresh Payments</button>
+
+        <p id="message"></p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Payment ID</th>
+                        <th>User ID</th>
+                        <th>Request ID</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                        <th>Transaction ID</th>
+                        <th>Payment Time</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody id="paymentTable">
+                    <tr>
+                        <td colspan="9">Loading payments...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+<footer>
+    Fuel Assist Admin Panel
+</footer>
+
+<script>
+
+    // ADMIN SESSION CHECK
+    const adminId = sessionStorage.getItem("adminId");
+
+    if (!adminId) {
+        window.location.replace("/admin-login.html");
+    }
+
+    document.getElementById("adminEmail").textContent =
+        sessionStorage.getItem("adminEmail") || "Admin";
+
+    // LOGOUT
+    function logout() {
+        if (confirm("Are you sure you want to logout?")) {
+            sessionStorage.removeItem("adminId");
+            sessionStorage.removeItem("adminName");
+            sessionStorage.removeItem("adminEmail");
+
+            window.location.replace("/admin-login.html");
+        }
+    }
+
+    let payments = [];
+
+    async function loadPayments() {
+        const table = document.getElementById("paymentTable");
+
+        try {
+            const response = await fetch("/api/payments");
+
+            if (!response.ok) {
+                throw new Error("Unable to load payments");
+            }
+
+            payments = await response.json();
+            displayPayments(payments);
+
+        } catch (error) {
+            table.innerHTML =
+                '<tr><td colspan="9">Error loading payments.</td></tr>';
+
+            showMessage(
+                "Please check whether the server is running.",
+                "red"
+            );
+        }
+    }
+
+    function displayPayments(data) {
+        const table = document.getElementById("paymentTable");
+        table.innerHTML = "";
+
+        if (data.length === 0) {
+            table.innerHTML =
+                '<tr><td colspan="9">No payment records found.</td></tr>';
+            return;
+        }
+
+        data.forEach(payment => {
+            const row = document.createElement("tr");
+
+            const values = [
+                payment.id,
+                payment.userId,
+                payment.requestId,
+                payment.amount,
+                payment.paymentMethod,
+                payment.paymentStatus,
+                payment.transactionId,
+                payment.paymentTime
+                    ? new Date(payment.paymentTime).toLocaleString()
+                    : "Not available"
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value ?? "";
+                row.appendChild(cell);
+            });
+
+            const actions = document.createElement("td");
+
+            const successButton = document.createElement("button");
+            successButton.textContent = "Success";
+            successButton.className = "success";
+            successButton.onclick = () =>
+                updateStatus(payment.id, "SUCCESS");
+
+            const failedButton = document.createElement("button");
+            failedButton.textContent = "Failed";
+            failedButton.className = "failed";
+            failedButton.onclick = () =>
+                updateStatus(payment.id, "FAILED");
+
+            const deleteButton = document.createElement("button");
+            deleteButton.textContent = "Delete";
+            deleteButton.className = "delete";
+            deleteButton.onclick = () =>
+                deletePayment(payment.id);
+
+            if (payment.paymentStatus === "SUCCESS" ||
+                payment.paymentStatus === "FAILED") {
+                successButton.disabled = true;
+                failedButton.disabled = true;
+                successButton.style.opacity = "0.5";
+                failedButton.style.opacity = "0.5";
+            }
+
+            actions.appendChild(successButton);
+            actions.appendChild(failedButton);
+            actions.appendChild(deleteButton);
+
+            row.appendChild(actions);
+            table.appendChild(row);
+        });
+    }
+
+    async function updateStatus(id, status) {
+        if (!confirm("Change payment #" + id + " to " + status + "?")) {
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "/api/payments/" + id + "/status?status=" + status,
+                { method: "PUT" }
+            );
+
+            if (!response.ok) {
+                throw new Error("Status update failed");
+            }
+
+            showMessage(
+                "Payment status updated successfully!",
+                "green"
+            );
+
+            await loadPayments();
+
+        } catch (error) {
+            showMessage(
+                "Unable to update payment status.",
+                "red"
+            );
+        }
+    }
+
+    async function deletePayment(id) {
+        if (!confirm("Delete payment #" + id + "?")) {
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "/api/payments/" + id,
+                { method: "DELETE" }
+            );
+
+            if (!response.ok) {
+                throw new Error("Delete failed");
+            }
+
+            showMessage("Payment deleted successfully!", "green");
+            await loadPayments();
+
+        } catch (error) {
+            showMessage("Unable to delete payment.", "red");
+        }
+    }
+
+    function filterPayments() {
+        const search = document.getElementById("searchInput")
+            .value.toLowerCase();
+
+        const filtered = payments.filter(payment =>
+            String(payment.id).includes(search) ||
+            String(payment.userId).includes(search) ||
+            String(payment.requestId).includes(search) ||
+            (payment.transactionId || "").toLowerCase().includes(search) ||
+            (payment.paymentStatus || "").toLowerCase().includes(search)
+        );
+
+        displayPayments(filtered);
+    }
+
+    function showMessage(message, color) {
+        const element = document.getElementById("message");
+        element.textContent = message;
+        element.style.color = color;
+    }
+
+    loadPayments();
+
+</script>
+
+</body>
+</html>

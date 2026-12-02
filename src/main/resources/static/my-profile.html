@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - Fuel Assist</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f3f6fb;
+            color: #222;
+        }
+
+        header {
+            background: #142b4a;
+            color: white;
+            padding: 18px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+            margin-left: 15px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 35px auto;
+            padding: 28px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px #00000012;
+        }
+
+        h2 {
+            color: #142b4a;
+            margin-top: 0;
+        }
+
+        .welcome {
+            background: #eaf3ff;
+            padding: 12px;
+            border-radius: 7px;
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-top: 16px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px;
+            margin-top: 7px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        input:disabled {
+            background: #eee;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 20px;
+            background: #142b4a;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        #message {
+            margin-top: 18px;
+            font-weight: bold;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 18px;
+            color: #142b4a;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2 style="color:white; margin:0;">Fuel Assist</h2>
+    <nav>
+        <a href="user-dashboard.html">Dashboard</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+
+<div class="container">
+
+    <h2>My Profile</h2>
+
+    <div class="welcome">
+        Welcome, <strong id="customerName">Customer</strong>
+    </div>
+
+    <form id="profileForm">
+
+        <label for="fullName">Full Name</label>
+        <input type="text" id="fullName" required minlength="2">
+
+        <label for="email">Email Address</label>
+        <input type="email" id="email" disabled>
+
+        <label for="phone">Phone Number</label>
+        <input type="tel" id="phone" required
+               pattern="[0-9]{10}" maxlength="10"
+               placeholder="Enter 10-digit phone number">
+
+        <button type="submit">Update Profile</button>
+
+    </form>
+
+    <div id="message"></div>
+
+    <a class="back" href="user-dashboard.html">← Back to Dashboard</a>
+
+</div>
+
+<script>
+    const userId = sessionStorage.getItem("userId");
+
+    if (!userId) {
+        window.location.href = "login.html";
+    }
+
+    function logout() {
+        sessionStorage.clear();
+        window.location.href = "login.html";
+    }
+
+    async function loadProfile() {
+        const message = document.getElementById("message");
+
+        message.textContent = "Loading profile...";
+
+        try {
+            const response = await fetch(
+                "/api/users/" + encodeURIComponent(userId)
+            );
+
+            if (!response.ok) {
+                throw new Error("Unable to load profile.");
+            }
+
+            const user = await response.json();
+
+            document.getElementById("fullName").value =
+                user.fullName || "";
+
+            document.getElementById("email").value =
+                user.email || "";
+
+            document.getElementById("phone").value =
+                user.phone || "";
+
+            document.getElementById("customerName").textContent =
+                user.fullName || "Customer";
+
+            message.textContent = "";
+
+        } catch (error) {
+            message.style.color = "red";
+            message.textContent = error.message;
+        }
+    }
+
+    document.getElementById("profileForm")
+        .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const fullName = document.getElementById("fullName").value.trim();
+        const phone = document.getElementById("phone").value.trim();
+        const message = document.getElementById("message");
+
+        if (fullName.length < 2 || !/^[0-9]{10}$/.test(phone)) {
+            message.style.color = "red";
+            message.textContent =
+                "Enter a valid name and 10-digit phone number.";
+            return;
+        }
+
+        message.style.color = "#142b4a";
+        message.textContent = "Updating profile...";
+
+        try {
+            const response = await fetch(
+                "/api/users/" + encodeURIComponent(userId),
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        fullName: fullName,
+                        phone: phone
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (response.ok) {
+                sessionStorage.setItem("userName", fullName);
+
+                document.getElementById("customerName").textContent =
+                    fullName;
+
+                message.style.color = "green";
+                message.textContent = "Profile updated successfully!";
+            } else {
+                message.style.color = "red";
+                message.textContent =
+                    result.message || "Profile update failed.";
+            }
+
+        } catch (error) {
+            message.style.color = "red";
+            message.textContent =
+                "Unable to connect to the server.";
+        }
+    });
+
+    loadProfile();
+</script>
+
+</body>
+</html>

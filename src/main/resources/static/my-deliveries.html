@@ -1,0 +1,399 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Deliveries - Fuel Assist</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f3f6fb;
+            color: #222;
+        }
+
+        header {
+            background: #142b4a;
+            color: white;
+            padding: 18px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+            margin-left: 15px;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: 35px auto;
+            padding: 25px;
+        }
+
+        h2 {
+            color: #142b4a;
+        }
+
+        .welcome {
+            background: #eaf3ff;
+            padding: 12px;
+            border-radius: 7px;
+        }
+
+        .delivery-card {
+            background: white;
+            padding: 22px;
+            margin: 18px 0;
+            border-radius: 10px;
+            box-shadow: 0 3px 12px #00000010;
+        }
+
+        .provider-box {
+            background: #eef8f1;
+            border-left: 5px solid #168447;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 7px;
+        }
+
+        .delivery-card p {
+            margin: 10px 0;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #e8eef7;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .refresh-btn, .map-btn {
+            display: inline-block;
+            background: #142b4a;
+            color: white;
+            padding: 11px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            margin-top: 8px;
+        }
+
+        .map-btn {
+            background: #168447;
+        }
+
+        .refresh-btn:hover {
+            background: #244b79;
+        }
+
+        .map-btn:hover {
+            background: #116b38;
+        }
+
+        #message {
+            margin-top: 18px;
+            font-weight: bold;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 15px;
+            color: #142b4a;
+            text-decoration: none;
+        }
+
+        @media(max-width: 600px) {
+            header {
+                padding: 15px;
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+
+            .container {
+                margin: 15px auto;
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2 style="color:white; margin:0;">Fuel Assist</h2>
+
+    <nav>
+        <a href="user-dashboard.html">Dashboard</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+
+<div class="container">
+
+    <h2>My Delivery History</h2>
+
+    <div class="welcome">
+        Logged in as:
+        <strong id="customerName"></strong>
+    </div>
+
+    <p>View your emergency fuel requests, assigned providers and delivery details.</p>
+
+    <button class="refresh-btn" onclick="loadDeliveries()">
+        Refresh Deliveries
+    </button>
+
+    <div id="message"></div>
+    <div id="deliveryList"></div>
+
+    <a class="back" href="user-dashboard.html">
+        ← Back to Dashboard
+    </a>
+
+</div>
+
+<script>
+
+    const userId = sessionStorage.getItem("userId");
+    const userName = sessionStorage.getItem("userName");
+
+    if (!userId) {
+        window.location.href = "login.html";
+    }
+
+    document.getElementById("customerName").textContent =
+        userName || "Customer";
+
+    function logout() {
+        sessionStorage.clear();
+        window.location.href = "login.html";
+    }
+
+    async function loadDeliveries() {
+
+        const message = document.getElementById("message");
+        const deliveryList = document.getElementById("deliveryList");
+
+        message.style.color = "#142b4a";
+        message.textContent = "Loading your deliveries...";
+        deliveryList.innerHTML = "";
+
+        try {
+
+            const response = await fetch(
+                "/api/requests/user/" + encodeURIComponent(userId)
+            );
+
+            if (!response.ok) {
+                throw new Error("Unable to load your requests.");
+            }
+
+            const requests = await response.json();
+
+            if (!Array.isArray(requests) || requests.length === 0) {
+                message.textContent =
+                    "You have not submitted any fuel requests yet.";
+                return;
+            }
+
+            message.textContent = "";
+
+            for (const request of requests) {
+
+                const card = document.createElement("div");
+                card.className = "delivery-card";
+
+                const heading = document.createElement("h3");
+                heading.textContent = "Request #" + request.id;
+                card.appendChild(heading);
+
+                addDetail(card, "Pickup Address", request.pickupAddress);
+                addDetail(card, "Fuel Quantity", request.fuelQuantity + " Litres");
+
+                const requestStatus = document.createElement("p");
+                requestStatus.innerHTML = "<strong>Request Status: </strong>";
+
+                const requestBadge = document.createElement("span");
+                requestBadge.className = "status";
+                requestBadge.textContent = request.status || "N/A";
+
+                requestStatus.appendChild(requestBadge);
+                card.appendChild(requestStatus);
+
+                const deliveryHeading = document.createElement("h4");
+                deliveryHeading.textContent = "Delivery Details";
+                card.appendChild(deliveryHeading);
+
+                const deliveryResponse = await fetch(
+                    "/api/deliveries/request/" +
+                    encodeURIComponent(request.id)
+                );
+
+                if (!deliveryResponse.ok) {
+                    addDetail(card, "Delivery", "Delivery details unavailable.");
+                    deliveryList.appendChild(card);
+                    continue;
+                }
+
+                const deliveryData = await deliveryResponse.json();
+
+                const deliveries = Array.isArray(deliveryData)
+                    ? deliveryData
+                    : deliveryData ? [deliveryData] : [];
+
+                if (deliveries.length === 0) {
+                    addDetail(card, "Delivery", "Not assigned yet.");
+                }
+
+                for (const delivery of deliveries) {
+
+                    addDetail(card, "Delivery ID", delivery.id);
+                    addDetail(card, "Delivery Address", delivery.deliveryAddress);
+
+                    const deliveryStatus = document.createElement("p");
+                    deliveryStatus.innerHTML =
+                        "<strong>Delivery Status: </strong>";
+
+                    const badge = document.createElement("span");
+                    badge.className = "status";
+                    badge.textContent = delivery.deliveryStatus || "N/A";
+
+                    deliveryStatus.appendChild(badge);
+                    card.appendChild(deliveryStatus);
+
+                    await loadProviderDetails(
+                        card,
+                        delivery.providerId
+                    );
+                }
+
+                deliveryList.appendChild(card);
+            }
+
+        } catch (error) {
+
+            message.style.color = "red";
+            message.textContent =
+                error.message || "Unable to load deliveries.";
+        }
+    }
+
+    async function loadProviderDetails(card, providerId) {
+
+        const providerBox = document.createElement("div");
+        providerBox.className = "provider-box";
+
+        const heading = document.createElement("h4");
+        heading.textContent = "Assigned Fuel Provider";
+        providerBox.appendChild(heading);
+
+        if (!providerId) {
+            addDetail(providerBox, "Provider", "Not assigned.");
+            card.appendChild(providerBox);
+            return;
+        }
+
+        try {
+
+            const response = await fetch(
+                "/api/providers/" + encodeURIComponent(providerId)
+            );
+
+            if (!response.ok) {
+                throw new Error("Provider details unavailable.");
+            }
+
+            const provider = await response.json();
+
+            addDetail(providerBox, "Provider Name", provider.providerName);
+            addDetail(providerBox, "Phone Number", provider.phone);
+            addDetail(providerBox, "Email", provider.email);
+            addDetail(providerBox, "Address", provider.address);
+
+            addDetail(providerBox, "Latitude", provider.latitude);
+            addDetail(providerBox, "Longitude", provider.longitude);
+
+            const latitude = Number(provider.latitude);
+            const longitude = Number(provider.longitude);
+
+            if (
+                provider.latitude !== null &&
+                provider.longitude !== null &&
+                Number.isFinite(latitude) &&
+                Number.isFinite(longitude) &&
+                latitude >= -90 && latitude <= 90 &&
+                longitude >= -180 && longitude <= 180
+            ) {
+
+                const mapButton = document.createElement("a");
+
+                mapButton.className = "map-btn";
+                mapButton.textContent = "View Provider on Google Maps";
+
+                mapButton.href =
+                    "https://www.google.com/maps?q=" +
+                    encodeURIComponent(latitude + "," + longitude);
+
+                mapButton.target = "_blank";
+                mapButton.rel = "noopener noreferrer";
+
+                providerBox.appendChild(mapButton);
+
+            } else {
+
+                addDetail(
+                    providerBox,
+                    "Map",
+                    "Provider GPS coordinates are unavailable."
+                );
+            }
+
+        } catch (error) {
+
+            addDetail(
+                providerBox,
+                "Provider Information",
+                error.message
+            );
+        }
+
+        card.appendChild(providerBox);
+    }
+
+    function addDetail(container, label, value) {
+
+        const paragraph = document.createElement("p");
+
+        const strong = document.createElement("strong");
+        strong.textContent = label + ": ";
+
+        paragraph.appendChild(strong);
+
+        paragraph.appendChild(
+            document.createTextNode(
+                value === undefined || value === null
+                    ? "N/A"
+                    : String(value)
+            )
+        );
+
+        container.appendChild(paragraph);
+    }
+
+    loadDeliveries();
+
+</script>
+
+</body>
+</html>

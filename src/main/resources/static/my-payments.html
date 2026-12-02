@@ -1,0 +1,475 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Payments - Fuel Assist</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f3f6fb;
+            color: #222;
+        }
+
+        header {
+            background: #142b4a;
+            color: white;
+            padding: 18px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+            margin-left: 15px;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: 35px auto;
+            padding: 25px;
+        }
+
+        .welcome {
+            background: #eaf3ff;
+            padding: 12px;
+            border-radius: 7px;
+        }
+
+        .summary, .payment-card {
+            background: white;
+            padding: 20px;
+            margin-top: 18px;
+            border-radius: 10px;
+            box-shadow: 0 3px 12px #00000010;
+        }
+
+        .summary h3 {
+            color: #142b4a;
+        }
+
+        .amount {
+            font-size: 25px;
+            font-weight: bold;
+            color: #16834a;
+        }
+
+        .refresh-btn, .pay-btn {
+            color: white;
+            padding: 11px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+
+        .refresh-btn {
+            background: #142b4a;
+        }
+
+        .pay-btn {
+            background: #16834a;
+        }
+
+        .pay-btn:hover {
+            background: #116638;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status-pending {
+            color: #d97706;
+            font-weight: bold;
+        }
+
+        .status-success {
+            color: #16834a;
+            font-weight: bold;
+        }
+
+        .status-failed {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .payment-method {
+            display: block;
+            width: 100%;
+            max-width: 300px;
+            padding: 10px;
+            margin-top: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        #message {
+            margin-top: 18px;
+            font-weight: bold;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 20px;
+            color: #142b4a;
+            text-decoration: none;
+        }
+
+        @media(max-width: 600px) {
+            header {
+                padding: 15px;
+            }
+
+            .container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2 style="color:white; margin:0;">Fuel Assist</h2>
+
+    <nav>
+        <a href="user-dashboard.html">Dashboard</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+
+<div class="container">
+
+    <h2>My Payment History</h2>
+
+    <div class="welcome">
+        Logged in as: <strong id="customerName"></strong>
+    </div>
+
+    <div class="summary">
+        <h3>Total Recorded Payments</h3>
+        <div class="amount" id="totalAmount">₹0.00</div>
+        <p id="paymentCount">0 payment records</p>
+        <small>
+            Total includes pending and successful payment records.
+        </small>
+    </div>
+
+    <button class="refresh-btn" onclick="loadPayments()">
+        Refresh Payments
+    </button>
+
+    <div id="message"></div>
+    <div id="paymentList"></div>
+
+    <a class="back" href="user-dashboard.html">
+        ← Back to Dashboard
+    </a>
+
+</div>
+
+<script>
+
+    const userId = sessionStorage.getItem("userId");
+    const userName = sessionStorage.getItem("userName");
+
+    if (!userId) {
+        window.location.href = "login.html";
+    }
+
+    document.getElementById("customerName").textContent =
+        userName || "Customer";
+
+    function logout() {
+        sessionStorage.clear();
+        window.location.href = "login.html";
+    }
+
+    // LOAD PAYMENT HISTORY
+
+    async function loadPayments() {
+
+        const message = document.getElementById("message");
+        const paymentList = document.getElementById("paymentList");
+
+        message.style.color = "#142b4a";
+        message.textContent = "Loading payment history...";
+
+        paymentList.innerHTML = "";
+
+        document.getElementById("totalAmount").textContent =
+            "₹0.00";
+
+        document.getElementById("paymentCount").textContent =
+            "0 payment records";
+
+        try {
+
+            const response = await fetch(
+                "/api/payments/user/" +
+                encodeURIComponent(userId)
+            );
+
+            if (!response.ok) {
+                throw new Error("Unable to load payment history.");
+            }
+
+            const payments = await response.json();
+
+            if (!Array.isArray(payments) || payments.length === 0) {
+                message.textContent = "No payment records found.";
+                return;
+            }
+
+            let total = 0;
+
+            payments.forEach(payment => {
+
+                const amount = Number(payment.amount) || 0;
+
+                total += amount;
+
+                const card = document.createElement("div");
+                card.className = "payment-card";
+
+                const heading = document.createElement("h3");
+                heading.textContent =
+                    "Payment #" + payment.id;
+
+                card.appendChild(heading);
+
+                addDetail(card, "Payment ID", payment.id);
+                addDetail(card, "Request ID", payment.requestId);
+                addDetail(card, "Amount", "₹" + amount.toFixed(2));
+                addDetail(card, "Payment Method", payment.paymentMethod);
+
+                // PAYMENT STATUS
+
+                const statusParagraph = document.createElement("p");
+
+                const statusLabel = document.createElement("strong");
+                statusLabel.textContent = "Payment Status: ";
+
+                const statusValue = document.createElement("span");
+                statusValue.textContent =
+                    payment.paymentStatus || "PENDING";
+
+                const currentStatus =
+                    String(payment.paymentStatus || "PENDING")
+                    .toUpperCase();
+
+                if (currentStatus === "SUCCESS") {
+                    statusValue.className = "status-success";
+                } else if (currentStatus === "FAILED") {
+                    statusValue.className = "status-failed";
+                } else {
+                    statusValue.className = "status-pending";
+                }
+
+                statusParagraph.appendChild(statusLabel);
+                statusParagraph.appendChild(statusValue);
+
+                card.appendChild(statusParagraph);
+
+                addDetail(card, "Transaction ID", payment.transactionId);
+                addDetail(card, "Payment Time", payment.paymentTime);
+
+                // PAY NOW BUTTON FOR PENDING PAYMENTS
+
+                if (
+                    currentStatus === "PENDING" ||
+                    currentStatus === ""
+                ) {
+
+                    const methodLabel = document.createElement("label");
+
+                    methodLabel.textContent =
+                        "Select Payment Method:";
+
+                    methodLabel.style.display = "block";
+                    methodLabel.style.marginTop = "15px";
+                    methodLabel.style.fontWeight = "bold";
+
+                    const methodSelect = document.createElement("select");
+
+                    methodSelect.className = "payment-method";
+
+                    const methods = [
+                        { value: "UPI", text: "UPI (Demo)" },
+                        { value: "CARD", text: "Debit/Credit Card (Demo)" },
+                        { value: "CASH", text: "Cash (Demo)" }
+                    ];
+
+                    methods.forEach(method => {
+
+                        const option = document.createElement("option");
+
+                        option.value = method.value;
+                        option.textContent = method.text;
+
+                        methodSelect.appendChild(option);
+                    });
+
+                    const payButton = document.createElement("button");
+
+                    payButton.className = "pay-btn";
+                    payButton.textContent = "Pay Now";
+
+                    payButton.addEventListener("click", function() {
+
+                        payNow(
+                            payment.id,
+                            amount,
+                            methodSelect.value,
+                            payButton
+                        );
+
+                    });
+
+                    card.appendChild(methodLabel);
+                    card.appendChild(methodSelect);
+                    card.appendChild(payButton);
+
+                } else if (currentStatus === "SUCCESS") {
+
+                    const paidMessage = document.createElement("p");
+
+                    paidMessage.className = "status-success";
+                    paidMessage.textContent = "✓ Payment Completed";
+
+                    card.appendChild(paidMessage);
+                }
+
+                paymentList.appendChild(card);
+
+            });
+
+            document.getElementById("totalAmount").textContent =
+                "₹" + total.toFixed(2);
+
+            document.getElementById("paymentCount").textContent =
+                payments.length + " payment record(s)";
+
+            message.textContent = "";
+
+        } catch (error) {
+
+            message.style.color = "red";
+
+            message.textContent =
+                error.message || "Unable to connect to the server.";
+        }
+    }
+
+    // PAY NOW FUNCTION
+
+    async function payNow(paymentId, amount, method, button) {
+
+        const message = document.getElementById("message");
+
+        const confirmed = confirm(
+            "Confirm demo payment?\n\n" +
+            "Amount: ₹" + amount.toFixed(2) +
+            "\nMethod: " + method +
+            "\n\nThis is a simulated payment. No real money will be collected."
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Processing...";
+
+        message.style.color = "#142b4a";
+        message.textContent = "Processing demo payment...";
+
+        try {
+
+            const response = await fetch(
+                "/api/payments/" +
+                encodeURIComponent(paymentId) +
+                "/status?status=SUCCESS",
+                {
+                    method: "PUT"
+                }
+            );
+
+            if (!response.ok) {
+
+                const errorText = await response.text();
+
+                throw new Error(
+                    errorText || "Payment update failed."
+                );
+            }
+
+            message.style.color = "green";
+
+            message.textContent =
+                "✓ Demo payment successful!";
+
+            // RELOAD PAYMENT HISTORY
+
+            await loadPayments();
+
+            message.style.color = "green";
+
+            message.textContent =
+                "✓ Demo payment successful! Payment history updated.";
+
+        } catch (error) {
+
+            message.style.color = "red";
+
+            message.textContent =
+                error.message || "Payment failed. Please try again.";
+
+            button.disabled = false;
+            button.textContent = "Pay Now";
+        }
+    }
+
+    // DISPLAY PAYMENT DETAILS
+
+    function addDetail(container, label, value) {
+
+        const paragraph = document.createElement("p");
+
+        const strong = document.createElement("strong");
+
+        strong.textContent = label + ": ";
+
+        paragraph.appendChild(strong);
+
+        paragraph.appendChild(
+            document.createTextNode(
+                value === undefined || value === null || value === ""
+                    ? "N/A"
+                    : String(value)
+            )
+        );
+
+        container.appendChild(paragraph);
+    }
+
+    // INITIAL LOAD
+
+    loadPayments();
+
+</script>
+
+</body>
+</html>

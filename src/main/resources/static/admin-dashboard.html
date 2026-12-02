@@ -1,0 +1,335 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fuel Assist - Admin Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f3f6fa;
+            color: #263238;
+        }
+
+        header {
+            background: #172b4d;
+            color: white;
+            text-align: center;
+            padding: 25px;
+        }
+
+        nav {
+            background: #243f66;
+            padding: 14px;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        nav a {
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        nav a:hover {
+            color: #90caf9;
+        }
+
+        .container {
+            max-width: 1150px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        h2 {
+            color: #172b4d;
+        }
+
+        .admin-info {
+            background: white;
+            padding: 18px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px #00000012;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .admin-info p {
+            margin: 5px 0;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
+            text-align: center;
+        }
+
+        .card h3 {
+            color: #546e7a;
+            font-size: 16px;
+        }
+
+        .card p {
+            color: #1976d2;
+            font-size: 32px;
+            font-weight: bold;
+            margin: 12px 0 0;
+        }
+
+        .button {
+            display: inline-block;
+            background: #1976d2;
+            color: white;
+            padding: 11px 18px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            margin-top: 20px;
+        }
+
+        .logout {
+            background: #d32f2f;
+            margin-top: 0;
+        }
+
+        .logout:hover {
+            background: #b71c1c;
+        }
+
+        .management {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .management a {
+            display: block;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            color: #172b4d;
+            text-decoration: none;
+            font-weight: bold;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        .management a:hover {
+            background: #e8eef6;
+        }
+
+        #message {
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        footer {
+            background: #172b4d;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            margin-top: 35px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Fuel Assist</h1>
+    <p>Administrator Dashboard</p>
+</header>
+
+<nav>
+    <a href="/admin-dashboard.html">Dashboard</a>
+    <a href="/admin-users.html">Users</a>
+    <a href="/admin-bunks.html">Petrol Bunks</a>
+    <a href="/admin-providers.html">Providers</a>
+    <a href="/admin-requests.html">Requests</a>
+    <a href="/admin-deliveries.html">Deliveries</a>
+    <a href="/admin-payments.html">Payments</a>
+</nav>
+
+<div class="container">
+
+    <div class="admin-info">
+        <div>
+            <h2>Welcome, <span id="adminName">Admin</span>!</h2>
+            <p>Email: <span id="adminEmail"></span></p>
+            <p>Role: ADMIN</p>
+        </div>
+
+        <button class="button logout" onclick="logout()">
+            Logout
+        </button>
+    </div>
+
+    <h2>Dashboard Overview</h2>
+    <p>Monitor all Fuel Assist activities from one place.</p>
+
+    <div class="cards">
+
+        <div class="card">
+            <h3>Total Users</h3>
+            <p id="users">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Total Petrol Bunks</h3>
+            <p id="bunks">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Total Fuel Providers</h3>
+            <p id="providers">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Emergency Requests</h3>
+            <p id="requests">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Total Deliveries</h3>
+            <p id="deliveries">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Total Payments</h3>
+            <p id="payments">0</p>
+        </div>
+
+    </div>
+
+    <button class="button" onclick="loadDashboard()">
+        Refresh Dashboard
+    </button>
+
+    <p id="message"></p>
+
+    <h2>Management Sections</h2>
+
+    <div class="management">
+        <a href="/admin-users.html">Manage Users →</a>
+        <a href="/admin-bunks.html">Manage Petrol Bunks →</a>
+        <a href="/admin-providers.html">Manage Fuel Providers →</a>
+        <a href="/admin-requests.html">Manage Emergency Requests →</a>
+        <a href="/admin-deliveries.html">Manage Deliveries →</a>
+        <a href="/admin-payments.html">Manage Payments →</a>
+    </div>
+
+</div>
+
+<footer>
+    Fuel Assist Admin Panel
+</footer>
+
+<script>
+
+    // CHECK ADMIN LOGIN
+    const adminId = sessionStorage.getItem("adminId");
+
+    if (!adminId) {
+        window.location.replace("/admin-login.html");
+    }
+
+    document.getElementById("adminName").textContent =
+        sessionStorage.getItem("adminName") || "Admin";
+
+    document.getElementById("adminEmail").textContent =
+        sessionStorage.getItem("adminEmail") || "";
+
+    // ADMIN LOGOUT
+    function logout() {
+
+        const confirmLogout = confirm(
+            "Are you sure you want to logout?"
+        );
+
+        if (confirmLogout) {
+
+            sessionStorage.removeItem("adminId");
+            sessionStorage.removeItem("adminName");
+            sessionStorage.removeItem("adminEmail");
+
+            window.location.replace("/admin-login.html");
+        }
+    }
+
+    // LOAD DASHBOARD STATISTICS
+    async function loadDashboard() {
+
+        const message = document.getElementById("message");
+
+        try {
+
+            const response = await fetch(
+                "/api/admin/dashboard/summary"
+            );
+
+            if (!response.ok) {
+                throw new Error("Unable to load dashboard");
+            }
+
+            const data = await response.json();
+
+            document.getElementById("users").textContent =
+                data.totalUsers ?? 0;
+
+            document.getElementById("bunks").textContent =
+                data.totalPetrolBunks ?? 0;
+
+            document.getElementById("providers").textContent =
+                data.totalFuelProviders ?? 0;
+
+            document.getElementById("requests").textContent =
+                data.totalEmergencyRequests ?? 0;
+
+            document.getElementById("deliveries").textContent =
+                data.totalDeliveries ?? 0;
+
+            document.getElementById("payments").textContent =
+                data.totalPayments ?? 0;
+
+            message.textContent =
+                "Dashboard updated successfully!";
+
+            message.style.color = "green";
+
+        } catch (error) {
+
+            message.textContent =
+                "Unable to load dashboard. Check the Spring Boot server.";
+
+            message.style.color = "red";
+        }
+    }
+
+    loadDashboard();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,292 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Fuel Request - Fuel Assist</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f3f6fb;
+            color: #222;
+        }
+
+        header {
+            background: #142b4a;
+            color: white;
+            padding: 18px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+            margin-left: 15px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 35px auto;
+            padding: 28px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px #00000012;
+        }
+
+        h2 {
+            color: #142b4a;
+            margin-top: 0;
+        }
+
+        .welcome {
+            background: #eaf3ff;
+            padding: 12px;
+            border-radius: 7px;
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-top: 16px;
+            font-weight: bold;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 11px;
+            margin-top: 7px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 75px;
+        }
+
+        button {
+            padding: 12px 18px;
+            margin-top: 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .location-btn {
+            background: #e8eef7;
+            color: #142b4a;
+            width: 100%;
+        }
+
+        .submit-btn {
+            background: #e64b35;
+            color: white;
+            width: 100%;
+            font-weight: bold;
+        }
+
+        #message {
+            margin-top: 18px;
+            font-weight: bold;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 18px;
+            color: #142b4a;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2 style="color:white; margin:0;">Fuel Assist</h2>
+    <nav>
+        <a href="user-dashboard.html">Dashboard</a>
+        <a href="#" onclick="logout()">Logout</a>
+    </nav>
+</header>
+
+<div class="container">
+
+    <h2>Emergency Fuel Request</h2>
+
+    <div class="welcome">
+        Logged in as: <strong id="customerName"></strong>
+    </div>
+
+    <p>Enter your location and required fuel quantity to request emergency fuel assistance.</p>
+
+    <form id="fuelRequestForm">
+
+        <label for="pickupAddress">Pickup Address</label>
+        <textarea id="pickupAddress"
+                  placeholder="Enter your complete pickup address"
+                  required></textarea>
+
+        <button type="button" class="location-btn" onclick="getCurrentLocation()">
+            Use My Current GPS Location
+        </button>
+
+        <label for="latitude">Latitude</label>
+        <input type="number" id="latitude" step="any"
+               placeholder="GPS latitude" required>
+
+        <label for="longitude">Longitude</label>
+        <input type="number" id="longitude" step="any"
+               placeholder="GPS longitude" required>
+
+        <label for="fuelQuantity">Fuel Quantity (Litres)</label>
+        <input type="number" id="fuelQuantity"
+               min="0.5" max="5" step="0.5"
+               placeholder="Example: 2" required>
+
+        <button type="submit" class="submit-btn">
+            Submit Emergency Request
+        </button>
+
+    </form>
+
+    <div id="message"></div>
+
+    <a class="back" href="user-dashboard.html">← Back to Dashboard</a>
+
+</div>
+
+<script>
+    // Check whether the customer is logged in
+    const userId = sessionStorage.getItem("userId");
+    const userName = sessionStorage.getItem("userName");
+
+    if (!userId) {
+        window.location.href = "login.html";
+    }
+
+    document.getElementById("customerName").textContent =
+        userName || "Customer";
+
+    // Logout
+    function logout() {
+        sessionStorage.clear();
+        window.location.href = "login.html";
+    }
+
+    // Get GPS location
+    function getCurrentLocation() {
+        const message = document.getElementById("message");
+
+        if (!navigator.geolocation) {
+            message.style.color = "red";
+            message.textContent = "GPS location is not supported by this browser.";
+            return;
+        }
+
+        message.style.color = "#142b4a";
+        message.textContent = "Getting your current location...";
+
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                document.getElementById("latitude").value =
+                    position.coords.latitude;
+
+                document.getElementById("longitude").value =
+                    position.coords.longitude;
+
+                message.style.color = "green";
+                message.textContent = "GPS location captured successfully!";
+            },
+            function(error) {
+                message.style.color = "red";
+                message.textContent =
+                    "Unable to get location. Please allow location permission or enter coordinates manually.";
+            }
+        );
+    }
+
+    // Submit emergency fuel request
+    document.getElementById("fuelRequestForm")
+        .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const currentUserId = sessionStorage.getItem("userId");
+
+        if (!currentUserId) {
+            alert("Please login first.");
+            window.location.href = "login.html";
+            return;
+        }
+
+        const payload = {
+            userId: Number(currentUserId),
+            pickupAddress: document.getElementById("pickupAddress").value.trim(),
+            latitude: Number(document.getElementById("latitude").value),
+            longitude: Number(document.getElementById("longitude").value),
+            fuelQuantity: Number(document.getElementById("fuelQuantity").value)
+        };
+
+        const message = document.getElementById("message");
+
+        if (!payload.pickupAddress ||
+            !Number.isFinite(payload.latitude) ||
+            !Number.isFinite(payload.longitude) ||
+            !Number.isFinite(payload.fuelQuantity) ||
+            payload.fuelQuantity < 0.5 ||
+            payload.fuelQuantity > 5) {
+
+            message.style.color = "red";
+            message.textContent = "Please enter valid request details.";
+            return;
+        }
+
+        message.style.color = "#142b4a";
+        message.textContent = "Submitting your request...";
+
+        try {
+            const response = await fetch("/api/requests/add", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                message.style.color = "green";
+                message.textContent =
+                    "Emergency fuel request submitted successfully! Request ID: " +
+                    (result.id ?? "Created");
+
+                document.getElementById("fuelRequestForm").reset();
+            } else {
+                message.style.color = "red";
+                message.textContent =
+                    result.message || result.error ||
+                    "Request failed. Please try again.";
+            }
+
+        } catch (error) {
+            message.style.color = "red";
+            message.textContent =
+                "Could not connect to the server. Please check whether Spring Boot is running.";
+        }
+    });
+</script>
+
+</body>
+</html>
